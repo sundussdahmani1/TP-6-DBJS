@@ -1,0 +1,52 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Collection Events : lecture publique, création par utilisateur connecté,
+    // mise à jour strictement limitée à l'incrémentation (+1) d'un vote unique.
+    match /events/{eventId} {
+      allow read: if true;
+
+      allow create: if isAuthenticated()
+        && request.resource.data.title is string
+        && request.resource.data.title.size() > 0
+        && request.resource.data.yesVotes == 0
+        && request.resource.data.noVotes == 0;
+
+      allow update: if isAuthenticated()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['yesVotes', 'noVotes', 'updatedAt'])
+        && !exists(/databases/$(database)/documents/votes/$(eventId + '_' + request.auth.uid))
+        && existsAfter(/databases/$(database)/documents/votes/$(eventId + '_' + request.auth.uid))
+        && (
+          (request.resource.data.yesVotes == resource.data.yesVotes + 1 && request.resource.data.noVotes == resource.data.noVotes) ||
+          (request.resource.data.noVotes == resource.data.noVotes + 1 && request.resource.data.yesVotes == resource.data.yesVotes)
+        );
+
+      allow delete: if false;
+    }
+
+    // Collection Votes : ID déterministe {eventId}_{userId} pour empêcher tout double vote.
+    match /votes/{voteId} {
+      // get : nécessaire pour transaction.get() sur un vote qui n'existe pas encore
+      // (resource est alors null, donc on vérifie l'ID {eventId}_{userId} au lieu de resource.data)
+      allow get: if isAuthenticated()
+        && voteId.matches('.*_' + request.auth.uid);
+
+      allow list: if isAuthenticated()
+        && resource.data.userId == request.auth.uid;
+
+      allow create: if isAuthenticated()
+        && voteId == request.resource.data.eventId + '_' + request.auth.uid
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.vote in ['yes', 'no']
+        && exists(/databases/$(database)/documents/events/$(request.resource.data.eventId));
+
+      allow update, delete: if false;
+    }
+  }
+}
