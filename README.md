@@ -1,5 +1,6 @@
 # UM6P Events : Vote Étudiant (TP-6)
-Fait par Dahmani Sondosse & El Badra Houmam
+## Fait par Dahmani Sondosse & El Badra Houmam
+## https://tp-6-dbjs.web.app/
 Application web **Vue.js 3** + **Firebase** (Authentication, Cloud Firestore et Firebase Hosting) permettant aux étudiants de l'UM6P de s'inscrire/se connecter avec leur adresse e-mail universitaire et de voter **Yes** ou **No** pour les événements proposés.
 
 ## Fonctionnalités réalisées
